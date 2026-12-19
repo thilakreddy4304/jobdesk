@@ -202,12 +202,18 @@ try:
         page.goto(f"{APP}/?tab=not_applied")
         check("Not applied tab shows 'Removed after 7 days'", shows(page.get_by_text("Removed after 7 days")))
         page.locator("table tbody tr").filter(has_text="Removed after 7 days").get_by_role("button", name="Undo").click()
+        expect(page.get_by_text("Removed after 7 days")).to_have_count(0, timeout=15_000)  # wait for Undo to finish (slower on a deployed app)
         page.goto(f"{APP}/")
         check("after Undo, To review offers Rebuild", shows(page.get_by_role("button", name="Rebuild")))
         page.get_by_role("button", name="Rebuild").click()
-        expect(page.get_by_role("button", name="Rebuild")).to_have_count(0, timeout=15_000)
-        row = httpx.get(f"{SB}/rest/v1/jobs?id=eq.{na[0]['id']}&select=processing_status,files_removed_at,apply_status", headers=H).json()[0]
-        check("Rebuild queues the job for the worker", row["processing_status"] == "pending" and row["files_removed_at"] is None and row["apply_status"] == "pending")
+        # The button turns into "Queued…" while saving, so wait for the database rather than the button.
+        queued = lambda r: r["processing_status"] == "pending" and r["files_removed_at"] is None and r["apply_status"] == "pending"
+        for _ in range(30):
+            row = httpx.get(f"{SB}/rest/v1/jobs?id=eq.{na[0]['id']}&select=processing_status,files_removed_at,apply_status", headers=H).json()[0]
+            if queued(row):
+                break
+            time.sleep(0.5)
+        check(f"Rebuild queues the job for the worker {row}", queued(row))
 
         # Settings: connect portal (dummy values) and confirm password is stored encrypted
         page.goto(f"{APP}/settings")
