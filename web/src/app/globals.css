@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@utility input {
+  @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs
+    placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition
+    disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn border-blue-700 bg-blue-700 text-white hover:bg-blue-800;
+}
+@utility btn-secondary {
+  @apply btn border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+}
+@utility card {
+  @apply rounded-2xl border border-slate-200 bg-white shadow-xs;
+}
+
+dialog::backdrop {
+  background: rgb(15 23 42 / 0.45);
+}

@@ -1,0 +1,125 @@
+((= Active resume template: a recreation of the classic single-column layout seen in the source
+   portal's resumes (US Letter, 11pt Latin Modern, centered name, bold rule-underlined sections).
+   overleaf.tex.j2 is the previous template, kept for reference. All values arrive escaped.
+   Jinja delimiters: triple parentheses for values, paren-star for blocks, paren-equals for comments. =))
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{fontspec}
+% Latin Modern (OpenType). NoCommon turns off fi/ff/fl ligatures so applicant tracking systems read
+% "Certified" as plain letters; TeX keeps -- and --- as dashes. Headings use the 12pt optical design.
+\setmainfont{lmroman10-regular.otf}[
+  BoldFont = lmroman10-bold.otf, ItalicFont = lmroman10-italic.otf, BoldItalicFont = lmroman10-bolditalic.otf,
+  Ligatures = {TeX, NoCommon},
+  SizeFeatures = {{Size = -11.5}, {Size = 11.5-, Font = lmroman12-regular.otf}},
+  BoldFeatures = {SizeFeatures = {{Size = -11.5}, {Size = 11.5-, Font = lmroman12-bold.otf}}},
+]
+\usepackage[top=0.3in,bottom=0.4in,left=0.4in,right=0.4in]{geometry}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{empty}
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+% Section titles: large bold, thin rule underneath
+\titleformat{\section}{\large\bfseries}{}{0em}{}[\vspace{1pt}\titlerule]
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+
+% Bullets: dot at the margin, text indented, a little air between items
+\setlist[itemize]{label=\textbullet, leftmargin=10.9pt, labelsep=4.5pt, itemsep=3.6pt, parsep=0pt, topsep=2pt, partopsep=0pt}
+\newenvironment{skilllist}{\begin{itemize}[leftmargin=17pt, labelsep=6pt, label={\small\textbullet}, itemsep=4pt]}{\end{itemize}}
+\newenvironment{certlist}{\begin{itemize}[leftmargin=0pt, labelsep=3.5pt, label={}, itemsep=8pt]}{\end{itemize}}
+
+% Heading rows: bold left / bold small right, then italic small left / right
+\newcommand{\entry}[4]{%
+  \needspace{4\baselineskip}%
+  \textbf{#1}\hfill{\small\textbf{#2}}\par
+  \ifx&#3&\else{\small\itshape #3}\fi\hfill{\small\itshape #4}\par
+}
+\newcommand{\projectentry}[2]{%
+  \needspace{3\baselineskip}%
+  {\small\textbf{#1}\ifx&#2&\else~$|$~\textit{#2}\fi}\par
+}
+
+\begin{document}
+
+%---------- HEADER ----------
+\begin{center}
+  % Regular 10pt design scaled to ~24.8pt, as in the reference layout.
+  \scalebox{2.265}{(((name)))}\\[3pt]
+  ((* for part in contact *))((* if not loop.first *)) $|$ ((* endif *))(((part)))((* endfor *))
+\end{center}
+\vspace{-11pt}
+
+((* if summary *))
+\section*{Professional Summary}
+(((summary)))\par
+((* endif *))
+
+((* if roles *))
+\section*{Work Experience}
+((* for r in roles *))
+\entry{(((r.company)))}{(((r.dates)))}{(((r.title)))}{(((r.location)))}
+((* if r.bullets *))
+\begin{itemize}
+((* for b in r.bullets *))
+  \item (((b)))
+((* endfor *))
+\end{itemize}
+((* endif *))
+((* if not loop.last *))
+\vspace{6pt}
+((* endif *))
+((* endfor *))
+((* endif *))
+
+((* if projects *))
+\section*{Projects}
+((* for p in projects *))
+\projectentry{(((p.name)))}{(((p.tech)))}
+((* if p.bullets *))
+\begin{itemize}
+((* for b in p.bullets *))
+  \item (((b)))
+((* endfor *))
+\end{itemize}
+((* endif *))
+((* if not loop.last *))
+\vspace{8pt}
+((* endif *))
+((* endfor *))
+((* endif *))
+
+((* if skills *))
+\section*{Technical Skills}
+\begin{skilllist}
+((* for s in skills *))
+  \item \textbf{(((s.category))):} (((s.text)))
+((* endfor *))
+\end{skilllist}
+((* endif *))
+
+((* if certifications *))
+\section*{Certifications \& Contributions}
+\begin{certlist}
+((* for c in certifications *))
+  \item \textbullet\ (((c)))
+((* endfor *))
+\end{certlist}
+((* endif *))
+
+((* if education *))
+\section*{Education}
+((* for e in education *))
+\entry{(((e.school)))}{(((e.dates)))}{(((e.degree)))}{(((e.location)))}
+((* if not loop.last *))
+\vspace{4pt}
+((* endif *))
+((* endfor *))
+((* endif *))
+
+\end{document}

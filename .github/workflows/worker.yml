@@ -1,0 +1,100 @@
+# Copies new jobs from the job portal, rewrites resumes and builds PDFs (worker/pipeline/run.py).
+# Run logs of a public repository are public: the worker masks portal addresses and usernames in them.
+#
+# When it runs (weekdays, US Eastern; jobs usually arrive ~7 AM ET, always before ~2 PM ET):
+#   - cron-job.org starts it on time through the GitHub API (GitHub's own schedule often runs 5-30 min late):
+#       job 1: every 5 minutes, 07:00-11:55 ET, Mon-Fri
+#       job 2: every 30 minutes, 12:00-15:00 ET, Mon-Fri
+#     Each cron-job.org job: POST https://api.github.com/repos/OWNER/REPO/actions/workflows/worker.yml/dispatches
+#       headers: Authorization: Bearer <fine-grained token, this repo only, "Actions: read and write">
+#                Accept: application/vnd.github+json
+#       body:    {"ref":"main","inputs":{"task":"run"}}      timezone: America/New_York
+#   - Backup: GitHub's own schedule below, hourly on weekdays, in case cron-job.org misses a run.
+#   - The web app starts it with task=render after a profile change; you can also start it from the Actions tab.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRED_ENCRYPTION_KEY (same as web/.env), OPENAI_API_KEY
+# Optional repository variables: OPENAI_MODEL (default gpt-5.4-nano), OPENAI_EFFORT (default low),
+#   REWRITE_WORKERS (default 16 resumes at a time)
+on:
+  schedule:
+    # Backup only (UTC): hourly 11:00-20:00 UTC Mon-Fri = 7 AM-3 PM ET in summer, 6 AM-3 PM ET in winter.
+    - cron: "7 11-20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "run = scrape + rewrite + build PDFs; render = only rebuild PDFs (after a profile change)"
+        type: choice
+        options: [run, render]
+        default: run
+
+# One worker at a time; a run that starts while another is going waits instead of overlapping.
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CRED_ENCRYPTION_KEY: ${{ secrets.CRED_ENCRYPTION_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+      OPENAI_EFFORT: ${{ vars.OPENAI_EFFORT || 'low' }}
+      REWRITE_WORKERS: ${{ vars.REWRITE_WORKERS || '16' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: worker/requirements.txt
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Cache Tectonic and its LaTeX bundle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/tectonic
+            ~/.cache/Tectonic
+          key: tectonic-${{ runner.os }}-v1
+
+      - name: Install Tectonic (LaTeX engine)
+        run: |
+          if [ ! -x "$HOME/.local/bin/tectonic" ]; then
+            mkdir -p "$HOME/.local/bin" && cd "$HOME/.local/bin"
+            curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Playwright's Chromium
+        if: inputs.task != 'render'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('worker/requirements.txt') }}
+
+      - name: Install Chromium for Playwright
+        if: inputs.task != 'render'
+        run: python -m playwright install --with-deps --only-shell chromium
+
+      - name: Scrape, rewrite and build PDFs
+        if: inputs.task != 'render'
+        run: python -m pipeline.run
+
+      - name: Rebuild PDFs after a profile change
+        if: inputs.task == 'render'
+        run: python -m pipeline.render_jobs
