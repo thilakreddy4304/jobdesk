@@ -40,7 +40,7 @@ from portal import PortalError, PortalJob, PortalSession
 from .crypto import decrypt_secret
 from .db import ORIGINAL_BUCKET, db, upload_pdf
 from .render_jobs import render_job, render_user
-from .retention import cleanup
+from .retention import cleanup, purge_deleted_users
 from .rewrite import RewriteError, extract_text, rewrite
 from .urls import url_key
 
@@ -344,6 +344,8 @@ def main() -> None:
     _mask_in_ci(accounts)
     if not accounts:
         log.info("no active connected accounts")
+        if not args.dry_run and not args.user:
+            _purge_deleted()
         return
     profiles = {p["user_id"]: p for p in db().table("profiles").select("*").in_("user_id", [a["user_id"] for a in accounts]).execute().data}
     runs = [AccountRun(a, profiles.get(a["user_id"]) or {"user_id": a["user_id"]}) for a in accounts]
@@ -370,7 +372,17 @@ def main() -> None:
         cleanup([r.uid for r in runs])
     except Exception:
         log.error("retention cleanup failed:\n%s", traceback.format_exc())
+    if not args.user:
+        _purge_deleted()
     db().table("scrape_runs").delete().lt("started_at", (_now() - timedelta(days=RUN_LOG_DAYS)).isoformat()).execute()
+
+
+def _purge_deleted() -> None:
+    """Files of deleted users (docs/DECISIONS.md 10.6). Never fails the run."""
+    try:
+        purge_deleted_users()
+    except Exception:
+        log.error("deleted-user cleanup failed:\n%s", traceback.format_exc())
 
 
 if __name__ == "__main__":
