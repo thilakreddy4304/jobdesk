@@ -252,8 +252,14 @@ try:
         check("sign out returns to login", True)
         b.close()
 finally:
+    # Remove the user's PDFs first: deleting the user removes its database rows, not its Storage files.
+    for bucket in ("resumes", "original-resumes"):
+        files = httpx.post(f"{SB}/storage/v1/object/list/{bucket}", headers=H, json={"prefix": uid, "limit": 1000}).json()
+        paths = [f"{uid}/{f['name']}" for f in files if f.get("id")]
+        if paths:
+            httpx.request("DELETE", f"{SB}/storage/v1/object/{bucket}", headers=H, json={"prefixes": paths})
     httpx.delete(f"{SB}/auth/v1/admin/users/{uid}", headers=H)
-    print("temporary user deleted")
+    print("temporary user and its files deleted")
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

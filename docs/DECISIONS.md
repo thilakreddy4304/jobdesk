@@ -282,7 +282,10 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 - **Trade-off:**
   - One more free account (cron-job.org).
   - A GitHub token limited to this repository and its Actions has to be stored there.
-- **Outcome:** setup instructions are at the top of `.github/workflows/worker.yml`. Live setup is pending (see 12).
+- **Outcome:**
+  - Setup instructions are at the top of `.github/workflows/worker.yml`.
+  - Live since 2026-12-21, the first weekday. That day 60 runs started on time and imported 58 jobs within about 5 minutes of their arrival.
+  - One run failed because of a brief outage at Supabase (a 525 error from Cloudflare). The next run recovered by itself.
 
 ### 6.3 Jobs appear one by one (Engineering, 2026-12-19)
 - **Decision:**
@@ -511,6 +514,23 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 - **Trade-off:** run history only goes back 2 weeks.
 - **Outcome:** in place.
 
+### 10.6 Delete a deleted user's files after a 30-day grace period (Owner, 2026-12-21)
+- **Decision:**
+  - Deleting a user in Supabase already deletes all their database rows: login, profile, encrypted portal password, jobs and run history (`on delete cascade`). It doesn't delete their files in Storage.
+  - The worker looks for Storage folders whose user no longer exists. It records each one in `deleted_users` when it first notices it, and deletes the files **30 days later**.
+  - Before recording or deleting anything, it asks Supabase about each user individually. Only a clear "user not found" counts. Any other answer, or an empty user list, leaves the files alone.
+- **Why:**
+  - The built PDFs contain the person's name, contact details, employers and education, so they shouldn't stay forever.
+  - The 30 days are a safety net. If a user is deleted by mistake, their PDFs can still be downloaded from Storage → `resumes` → the folder named with their user ID.
+- **Trade-off:**
+  - Personal data stays for about a month after deletion.
+  - The clock starts when the worker *notices* the deletion. Checks only run on weekdays, so a Friday-evening deletion starts counting on Monday.
+  - Only the PDFs can be recovered. The job list, profile and decisions are gone the moment the user is deleted, because the free Supabase plan has no backups.
+- **Outcome:**
+  - Runs at the end of every check (`purge_deleted_users` in `worker/pipeline/retention.py`, migration `0006`). It never fails a run.
+  - Until migration `0006` is applied, it logs a warning and does nothing.
+  - On 2026-12-21, 14 folders of leftover test PDFs (116 files, about 3 MB) were deleted by hand. The end-to-end test now deletes its own files before deleting its temporary user.
+
 ---
 
 ## 11. Failure handling and monitoring
@@ -533,12 +553,7 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 ---
 
 ## 12. Open items
-- **Go live:**
-  1. Create the public GitHub repository and push.
-  2. Add the 4 secrets.
-  3. Set up cron-job.org with a repository-limited token.
-  4. Deploy the web app on Vercel with its environment variables, including `GITHUB_DISPATCH_TOKEN` and `GITHUB_REPO`, so profile saves trigger a rebuild.
-- **Clean up deleted accounts:** remove a deleted user's stored files. Database rows are already deleted automatically.
+- **Renew the GitHub tokens** (cron-job.org and Vercel) before they expire. When one expires, checks stop starting on time or profile saves stop triggering a rebuild, with no error shown in the app.
 - **Revisit the Supabase plan** at about 4–5 active users (see 10.1).
 - **Check the portal's terms of service** on automated access, and consider reusing the login session between checks to cut the number of logins (see 3.6).
 - **Spot-check nano's wording** for the first week of real use, especially the summaries. Switch back to mini if it reads too generic (see 7.2).

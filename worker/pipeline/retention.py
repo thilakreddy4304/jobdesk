@@ -6,6 +6,8 @@
   - "To review" jobs are never touched.
   - Original portal PDFs are only kept while a job's rewrite is failing; any left on a successfully
     rewritten or cleaned-up job are deleted.
+  - Files of deleted users (whose database rows are already gone) are deleted 30 days after the worker
+    first notices them, so a mistaken deletion can still be undone by downloading the PDFs from Storage.
 
 Runs at the end of every pipeline.run; can also be run alone:
   python -m pipeline.retention [--user USER_ID] [--dry-run]
@@ -13,18 +15,107 @@ Runs at the end of every pipeline.run; can also be run alone:
 
 import argparse
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
-from .db import ORIGINAL_BUCKET, RESUME_BUCKET, db
+from postgrest.exceptions import APIError
+from supabase_auth.errors import AuthApiError
+
+from .db import ORIGINAL_BUCKET, RESUME_BUCKET, db, ts
 
 log = logging.getLogger("retention")
 KEEP_DAYS = {"not_applied": 7, "applied": 90}
+DELETED_GRACE_DAYS = 30
 BATCH = 500
+PAGE = 1000
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 def _remove(bucket: str, paths: list[str]) -> None:
     for i in range(0, len(paths), 100):
         db().storage.from_(bucket).remove(paths[i:i + 100])
+
+
+def _list(bucket: str, prefix: str = "") -> list[dict]:
+    """Every entry directly under prefix (Storage lists at most PAGE at a time)."""
+    out: list[dict] = []
+    while True:
+        page = db().storage.from_(bucket).list(prefix, {"limit": PAGE, "offset": len(out)})
+        out += page
+        if len(page) < PAGE:
+            return out
+
+
+def _user_folders(bucket: str) -> set[str]:
+    """Top-level folders named like a user id (files are stored as <user_id>/<job_id>.pdf)."""
+    return {o["name"] for o in _list(bucket) if o.get("id") is None and _UUID.match(o["name"])}
+
+
+def _existing_users() -> set[str]:
+    ids: set[str] = set()
+    page = 1
+    while True:
+        batch = db().auth.admin.list_users(page=page, per_page=PAGE)
+        ids |= {u.id for u in batch}
+        if len(batch) < PAGE:
+            return ids
+        page += 1
+
+
+def _confirmed_gone(user_id: str) -> bool:
+    """True only when Supabase says this user does not exist. Any other answer keeps the files."""
+    try:
+        db().auth.admin.get_user_by_id(user_id)
+        return False
+    except AuthApiError as e:
+        return e.status == 404 and e.code == "user_not_found"
+
+
+def _remove_folder(bucket: str, user_id: str) -> int:
+    paths = [f"{user_id}/{o['name']}" for o in _list(bucket, user_id) if o.get("id") is not None]
+    _remove(bucket, paths)
+    return len(paths)
+
+
+def purge_deleted_users(dry_run: bool = False, grace_days: int = DELETED_GRACE_DAYS) -> dict:
+    """Delete Storage files of users that no longer exist, grace_days after they were first noticed."""
+    buckets = (RESUME_BUCKET, ORIGINAL_BUCKET)
+    folders = {b: _user_folders(b) for b in buckets}
+    candidates = set().union(*folders.values())
+    counts = {"waiting": 0, "removed_users": 0, "removed_files": 0}
+    if not candidates:
+        return counts
+    existing = _existing_users()
+    if not existing:  # never read "no users" as "everyone was deleted"
+        log.warning("user list came back empty; skipping deleted-user cleanup")
+        return counts
+    gone = sorted(u for u in candidates - existing if _confirmed_gone(u))
+    if not gone:
+        return counts
+
+    now = datetime.now(timezone.utc)
+    try:
+        rows = db().table("deleted_users").select("user_id, noticed_at").in_("user_id", gone).execute().data
+    except APIError as e:
+        log.warning("deleted-user cleanup skipped: table deleted_users missing? Run supabase/migrations/0006_deleted_users.sql (%s)", e.code)
+        return counts
+    noticed = {r["user_id"]: ts(r["noticed_at"]) for r in rows}
+    new = [u for u in gone if u not in noticed]
+    if new and not dry_run:
+        db().table("deleted_users").upsert([{"user_id": u} for u in new], ignore_duplicates=True).execute()
+
+    due = [u for u in gone if u in noticed and noticed[u] <= now - timedelta(days=grace_days)]
+    counts["waiting"] = len(gone) - len(due)
+    for user_id in due:
+        if not dry_run:
+            counts["removed_files"] += sum(_remove_folder(b, user_id) for b in buckets if user_id in folders[b])
+            db().table("deleted_users").update({"files_removed_at": now.isoformat()}).eq("user_id", user_id).execute()
+        counts["removed_users"] += 1
+    if new or due:
+        log.info("deleted users: %d newly noticed, %d waiting out the %d-day grace period, %s files of %d",
+                 len(new), counts["waiting"], grace_days, "would remove" if dry_run else f"removed {counts['removed_files']}",
+                 counts["removed_users"])
+    return counts
 
 
 def cleanup(user_ids: list[str] | None = None, dry_run: bool = False) -> dict:
@@ -75,6 +166,8 @@ def main() -> None:
     for name in ("httpx", "httpx2"):
         logging.getLogger(name).setLevel(logging.WARNING)
     print(cleanup([args.user] if args.user else None, args.dry_run))
+    if not args.user:  # deleted users are swept across the whole project, never for one user
+        print(purge_deleted_users(args.dry_run))
 
 
 if __name__ == "__main__":

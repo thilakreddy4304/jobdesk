@@ -37,7 +37,7 @@ portal ────(Playwright, read-only)──► worker (Python, GitHub Actio
 - a Supabase project
 - an OpenAI API key
 
-**1. Database.** In the Supabase SQL Editor, run `supabase/migrations/0001_init.sql` through `0005_retention.sql` in order.
+**1. Database.** In the Supabase SQL Editor, run `supabase/migrations/0001_init.sql` through `0006_deleted_users.sql` in order.
 
 **2. Settings.** Copy the examples and fill them in. Both `.env` files are git-ignored.
 ```bash
@@ -102,3 +102,4 @@ Summaries; details and reasons are in `docs/DECISIONS.md`.
 - **Storage:**
   - Original portal PDFs are kept only while a rewrite is failing.
   - Built PDFs are removed 7 days after "Not applied" and 90 days after "Applied". The job record stays.
+  - Deleting a user in Supabase deletes all their database rows right away. Their PDFs are deleted 30 days later, so a mistaken deletion can still be recovered from Storage.
