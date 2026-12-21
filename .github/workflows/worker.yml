@@ -14,7 +14,7 @@
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
 #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRED_ENCRYPTION_KEY (same as web/.env), OPENAI_API_KEY
-# Optional repository variables: OPENAI_MODEL (default gpt-5.4-nano), OPENAI_EFFORT (default low),
+# Optional repository variables: OPENAI_MODEL (default gpt-6-luna), OPENAI_EFFORT (default low),
 #   REWRITE_WORKERS (default 16 resumes at a time)
 on:
   schedule:
