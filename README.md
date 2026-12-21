@@ -7,7 +7,7 @@ JobDesk is a small job-application tracker that works alongside a job-feed porta
 3. **fills in the user's own details** (name, contact details, employers, education) from their JobDesk profile and builds a PDF.
 4. **tracks applications:** each job has a job link, location, resume (view/download) and **Applied: Yes / No**. "No" asks for a reason.
 
-It supports several users, each with their own login, profile and portal account. Everything runs on free tiers except the AI calls, which cost about 0.15¢ per resume.
+It supports several users, each with their own login, profile and portal account. Everything runs on free tiers except the AI calls, which cost about 0.08¢ per resume (`gpt-6-luna`).
 
 ```
 portal ────(Playwright, read-only)──► worker (Python, GitHub Actions) ──► Supabase (Postgres, Auth, Storage)

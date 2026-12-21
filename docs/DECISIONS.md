@@ -324,8 +324,8 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 - **Trade-off:** none significant. The rewrite is a simple structured task that both providers handle.
 - **Outcome:** the Anthropic library was removed. The model is set by `OPENAI_MODEL`.
 
-### 7.2 Model: `gpt-5.4-mini` at first, `gpt-5.4-nano` from 2026-12-19 (Engineering 2026-12-18; Owner 2026-12-19)
-- **Decision:** the model started as `gpt-5.4-mini`. On 2026-12-19 the owner switched it to **`gpt-5.4-nano`** after the comparison below. Reasoning effort is `low`. Both can be changed without code changes (`OPENAI_MODEL`, `OPENAI_EFFORT`).
+### 7.2 Model: `gpt-5.4-mini`, then `gpt-5.4-nano`, then `gpt-6-luna` from 2026-12-21 (Engineering 2026-12-18; Owner 2026-12-19, 2026-12-21)
+- **Decision:** the model started as `gpt-5.4-mini`. On 2026-12-19 the owner switched it to `gpt-5.4-nano` after the first comparison below. On 2026-12-21 the owner switched it to **`gpt-6-luna`**, together with new rewriting rules (7.4), after a blind comparison of 11 models. Reasoning effort is `low`. Both can be changed without code changes (`OPENAI_MODEL`, `OPENAI_EFFORT`).
 - **Why:** it's a low-cost model the installed library supports. Low and medium effort were compared on the same resume.
 - **Trade-off:** a larger model might paraphrase slightly better, at higher cost.
 - **Outcome:**
@@ -344,6 +344,31 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
   - **Cost per resume:** about 0.74¢ for mini with the old full request, about 0.56¢ for mini with the trimmed request, and about 0.15¢ for nano with the trimmed request.
   - **Model choice (Owner, 2026-12-19): nano.** It costs about 73% less with the same hard-check results, at the price of slightly more generic summaries. Going back to mini is one line (`OPENAI_MODEL=gpt-5.4-mini`).
   - **Expected cost with nano:** about $2.20 a month for one user at ~70 jobs a day, and about $32 a month for 10 users at 100 a day.
+- **Second comparison (2026-12-21), after the owner found the resumes "generic and repetitive":**
+  - **Measured on the first live day (58 resumes):** "Built" and "Created" opened about 200 of 1,558 bullets. 14% of bullets reused an opening verb from elsewhere in the same resume. 30 of 58 summaries used "offering".
+  - **Setup:**
+    - 5 real resumes, each run through 11 models: OpenAI directly, and Claude, Gemini, Kimi, DeepSeek and Mistral through OpenRouter.
+    - Every model was tested with the new rules (7.4). Nano was also tested with the old rules as the baseline.
+    - Automatic checks: bullets and numbers kept, repeated and generic opening verbs, repeated phrases, buzzwords, stock phrases in the summary, and copied wording. Real cost and time were also recorded.
+  - **Results (averages over the 5 resumes):**
+
+    | Setup | Per resume | Copied wording | Repeated openers | Generic openers per resume |
+    |---|---|---|---|---|
+    | `gpt-5.4-nano` + old rules (was live) | 0.14¢ | 41% | 15% | 7.2 |
+    | `gpt-5.4-nano` + new rules | 0.15¢ | 60% | 17% | 8.4 |
+    | **`gpt-6-luna` + new rules** | **0.08¢** | 22% | 9% | 0.2 |
+    | `gpt-6.2-sol` + new rules | 1.4¢ | 18% | 6% | 0.6 |
+    | Claude Haiku 5.5 + new rules | 0.27¢ | 10% | 0% | 0.6 |
+    | Claude Sonnet 5.6 + new rules | 2.8¢ | 5% | 0% | 0.2 |
+
+  - Every model that finished kept every bullet and every number.
+  - Nano can't follow the stricter rules: it copies more, not less.
+  - Kimi, DeepSeek and Mistral kept using up their whole token allowance on "thinking" and were dropped as unreliable.
+  - **Blind reading by the owner:**
+    - On a page showing only the summary and first job, the owner preferred the old nano setup.
+    - On a page showing the whole resume, where repetition is visible, the owner preferred Claude Sonnet 5.6.
+  - **Choice (Owner, 2026-12-21): `gpt-6-luna` + new rules.** It's half nano's price, and on the full-resume measurements it matches the Claude models apart from copying a little more wording. It needs no second provider. Sonnet 5.6 (about $18 per user per month) was judged too expensive.
+  - **Expected cost:** about $0.55 per user per month at ~30 jobs a weekday.
 
 ### 7.3 Structured output that matches the PDF template (Engineering, 2026-12-18)
 - **Decision:** the model returns a fixed structure, enforced by OpenAI's structured outputs feature (`responses.parse` with a Pydantic model):
@@ -353,7 +378,15 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 - **Trade-off:** anything outside the structure, such as awards formatted unusually, is dropped or folded into certifications.
 - **Outcome:** every live rewrite (89 so far) parsed without errors.
 
-### 7.4 Rewriting rules (Engineering, 2026-12-18)
+### 7.4 Rewriting rules (Engineering, 2026-12-18; rewritten by the owner's request 2026-12-21)
+- **Second version (2026-12-21):** the rules below caused the "generic and repetitive" feel and were rewritten:
+  - **Sentence templates removed.** The old prompt listed sentence patterns ("`<verb> <result> by <method>`…"), and models copied them.
+  - **Openers unique across the whole resume, not just one job.** No two bullets may start with the same verb, and each generic verb (built, created, developed, implemented, designed, managed…) may open at most one bullet.
+  - **No repeated phrases** in more than one bullet, and a short list of banned buzzwords (leveraged, utilized, spearheaded, robust…).
+  - **Summary specific to the person.** Two or three sentences that open with the person's actual specialty and name concrete strengths or a result. No opening count of years, and no stock phrases ("offering", "proven track record", "results-driven"…).
+  - **Kept from version 1:** a different opening verb from the original, a different order of ideas, at most 3 copied consecutive words, every number and tool kept, no added, dropped or merged bullets.
+  - An intermediate draft without that last group of rules let nano copy 80% of the wording; adding them back fixed that for the stronger models.
+- **First version (2026-12-18):**
 - **Decision:** the prompt requires that the model:
   - rewords every bullet with a different opening verb and sentence structure, and repeats at most 3 consecutive words apart from tool names and numbers
   - keeps every number, metric, tool and domain term exactly
@@ -556,4 +589,4 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 - **Renew the GitHub tokens** (cron-job.org and Vercel) before they expire. When one expires, checks stop starting on time or profile saves stop triggering a rebuild, with no error shown in the app.
 - **Revisit the Supabase plan** at about 4–5 active users (see 10.1).
 - **Check the portal's terms of service** on automated access, and consider reusing the login session between checks to cut the number of logins (see 3.6).
-- **Spot-check nano's wording** for the first week of real use, especially the summaries. Switch back to mini if it reads too generic (see 7.2).
+- **Spot-check `gpt-6-luna`'s wording** for the first week, especially whether it overstates what the original said (it once turned "contributed to" into "streamlined"). The fallback is `OPENAI_MODEL=gpt-6.2-sol`, at about $9 per user per month (see 7.2).

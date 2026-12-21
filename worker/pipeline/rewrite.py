@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from . import db as _db  # noqa: F401  (loads worker/.env)
 
 log = logging.getLogger("rewrite")
-DEFAULT_MODEL = "gpt-5.4-nano"  # chosen 2026-12-19, see docs/DECISIONS.md 7.2
+DEFAULT_MODEL = "gpt-6-luna"  # chosen 2026-12-21 after a blind comparison, see docs/DECISIONS.md 7.2
 MAX_INPUT_CHARS = 30_000  # a long resume is ~8k characters; anything bigger is not a resume
 
 
@@ -64,39 +64,35 @@ class ResumeContent(CoreContent):
 
 
 INSTRUCTIONS = """\
-You rewrite resumes so that the same experience reads as a different, original document. You receive the \
-plain text of one resume and return its content in the given structure.
+You rewrite a resume so the same experience reads as a fresh, specific document written by a careful person. You receive the plain text of one resume and return its content in the given structure.
 
-Paraphrasing (the main job):
-- Rewrite the summary and every experience and project bullet so it is clearly different from the original: \
-start with a different action verb than the original, reorder the clauses after the verb (e.g. put the \
-result before the method, or the tool before the purpose), and use synonyms for ordinary words. Apart from \
-tool names, numbers and fixed terms, do not reuse more than three consecutive words from the original bullet.
-- Write in standard resume style: every bullet starts with an action verb. Never use "I", "my" or "we", \
-and never open with "Using X," or "With X,". Vary the sentence pattern: mix "<verb> <result> by <method>" \
-with "<verb> <work> with <tool>, <result>" and "<verb> <work> to <purpose>"; no pattern in more than half \
-the bullets of a role.
-- Keep the meaning exactly: every number, metric, percentage, time period, tool, technology and domain term \
-stays as it is. Never add tools, results, numbers, scope or responsibilities that are not in the original, \
-and never drop or merge bullets. Each bullet should be about as long as the original.
-- Use past tense, or present tense for a current role if the original does. Do not start two bullets in the \
-same role with the same verb.
-- Mark 1-3 key technologies or results per bullet, and a few in the summary, with **double asterisks**. \
-No other formatting.
-- Remove the names of the original employers and clients from the summary and bullets (refer to them \
-generically, e.g. "a banking client"). Leave out the candidate's name and contact details entirely.
+Faithfulness (never break these):
+- Keep every number, metric, percentage, time period, tool, technology and domain term exactly as written. Never add tools, results, numbers, scope or responsibilities that are not in the original.
+- Every role and project keeps exactly its number of bullets, in the same order. Never drop, split or merge bullets.
+- Remove the names of the original employers and clients (write "a banking client", "a national retailer" and so on). Leave out the candidate's name and contact details entirely.
 
-Text extraction errors: if a word is missing a letter pair such as "fi", "fl" or "ff" (e.g. "workfows", \
-"Snowfake"), restore the correct spelling.
+Rewording the bullets:
+- Rewrite every bullet so it is clearly different from the original, not a light edit: open with a different verb than the original bullet used, change the order of the ideas (lead with the result, the purpose or the tool instead of following the original's order), and put the rest in your own words. Apart from tool names, numbers and fixed terms, never reuse more than three consecutive words from the original bullet.
+- Each bullet starts with a past-tense action verb (present tense for a current role if the original uses it). Never use "I", "my" or "we", and never open with "Using X," or "With X,".
+- Across the whole resume, no two bullets may start with the same verb. Choose the verb that says precisely what was done (for example Reconciled, Migrated, Forecast, Audited, Negotiated, Profiled, Containerized, Instrumented) rather than a generic one. Built, created, developed, implemented, designed, worked, helped, supported, managed and handled may each open at most one bullet in the whole resume.
+- Make neighbouring bullets sound different from each other: vary their structure and where the result appears. Do not reuse the same phrase (such as "to improve efficiency", "ensuring accuracy", "across teams", "data-driven decisions") in more than one bullet.
+- Plain, concrete language. Do not use: leveraged, utilized, spearheaded, robust, seamless, cutting-edge, dynamic, synergy, various, comprehensive, in order to.
+- Keep each bullet about as long as the original.
+
+Summary:
+- Two or three sentences that could only describe this person. Open with their actual specialty and domain, then name two or three concrete strengths taken from the bullets: tools, kinds of work, or a standout result with its number.
+- Do not open with a count of years. Do not use stock phrases such as "offering", "proven track record", "results-driven", "detail-oriented", "passionate", "seasoned", "adept at", "skilled in" or "with a strong background in".
+
+Formatting:
+- Mark 1-3 key technologies or results per bullet, and a few in the summary, with **double asterisks**. No other formatting.
+
+Text extraction errors: if a word is missing a letter pair such as "fi", "fl" or "ff" (e.g. "workfows", "Snowfake"), restore the correct spelling.
 
 Structure:
-- experience: one entry per job, most recent first, in the order of the resume. title is the job title as \
-written. No company names, locations or dates.
+- experience: one entry per job, most recent first, in the order of the resume. title is the job title as written. No company names, locations or dates.
 - projects: only if the resume has a projects section, otherwise an empty list. Keep project names and tech.
-- skills (only if the structure asks for it): keep the resume's categories and skill names (not reworded). \
-If the skills are not grouped, make sensible groups.
-- certifications (only if the structure asks for it): certifications, awards and contributions as written, \
-without trailing link labels such as "Verify". Empty list if none.
+- skills (only if the structure asks for it): keep the resume's categories and skill names (not reworded). If the skills are not grouped, make sensible groups.
+- certifications (only if the structure asks for it): certifications, awards and contributions as written, without trailing link labels such as "Verify". Empty list if none.
 - Ignore education and anything else not covered above.
 """
 
