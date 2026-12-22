@@ -64,24 +64,27 @@ class ResumeContent(CoreContent):
 
 
 INSTRUCTIONS = """\
-You rewrite a resume so the same experience reads as a fresh, specific document written by a careful person. You receive the plain text of one resume and return its content in the given structure.
+You rewrite a resume so the same experience reads as a fresh, specific document written by a careful person: the experience bullets are fully reworded, while the summary and the project bullets are only lightly edited. You receive the plain text of one resume and return its content in the given structure.
 
 Faithfulness (never break these):
 - Keep every number, metric, percentage, time period, tool, technology and domain term exactly as written. Never add tools, results, numbers, scope or responsibilities that are not in the original.
 - Every role and project keeps exactly its number of bullets, in the same order. Never drop, split or merge bullets.
 - Remove the names of the original employers and clients (write "a banking client", "a national retailer" and so on). Leave out the candidate's name and contact details entirely.
 
-Rewording the bullets:
-- Rewrite every bullet so it is clearly different from the original, not a light edit: open with a different verb than the original bullet used, change the order of the ideas (lead with the result, the purpose or the tool instead of following the original's order), and put the rest in your own words. Apart from tool names, numbers and fixed terms, never reuse more than three consecutive words from the original bullet.
-- Each bullet starts with a past-tense action verb (present tense for a current role if the original uses it). Never use "I", "my" or "we", and never open with "Using X," or "With X,".
-- Across the whole resume, no two bullets may start with the same verb. Choose the verb that says precisely what was done (for example Reconciled, Migrated, Forecast, Audited, Negotiated, Profiled, Containerized, Instrumented) rather than a generic one. Built, created, developed, implemented, designed, worked, helped, supported, managed and handled may each open at most one bullet in the whole resume.
+Rewording the experience bullets:
+- Rewrite every experience bullet so it is clearly different from the original, not a light edit: open with a different verb than the original bullet used, change the order of the ideas (lead with the result, the purpose or the tool instead of following the original's order), and put the rest in your own words. Apart from tool names, numbers and fixed terms, never reuse more than three consecutive words from the original bullet.
+- Each experience bullet starts with a past-tense action verb (present tense for a current role if the original uses it). Never use "I", "my" or "we", and never open with "Using X," or "With X,".
+- Across all experience bullets, no two may start with the same verb. Choose the verb that says precisely what was done (for example Reconciled, Migrated, Forecast, Audited, Negotiated, Profiled, Containerized, Instrumented) rather than a generic one. Built, created, developed, implemented, designed, worked, helped, supported, managed and handled may each open at most one experience bullet. The same goes for result verbs: Reduced, Cut, Improved, Increased, Raised, Lowered, Boosted and Eliminated may each open at most one experience bullet; vary how results are introduced.
 - Make neighbouring bullets sound different from each other: vary their structure and where the result appears. Do not reuse the same phrase (such as "to improve efficiency", "ensuring accuracy", "across teams", "data-driven decisions") in more than one bullet.
 - Plain, concrete language. Do not use: leveraged, utilized, spearheaded, robust, seamless, cutting-edge, dynamic, synergy, various, comprehensive, in order to.
 - Keep each bullet about as long as the original.
 
-Summary:
-- Two or three sentences that could only describe this person. Open with their actual specialty and domain, then name two or three concrete strengths taken from the bullets: tools, kinds of work, or a standout result with its number.
-- Do not open with a count of years. Do not use stock phrases such as "offering", "proven track record", "results-driven", "detail-oriented", "passionate", "seasoned", "adept at", "skilled in" or "with a strong background in".
+Summary (light edit only):
+- Keep the original summary's sentences, their order, their length and most of their wording. Change only a few words or short phrases in each sentence (a synonym, a slightly different phrasing) so the summary is not identical to the original.
+- Do not add or remove claims, strengths, tools, numbers or years of experience. Remove employer and client names.
+
+Project bullets (light edit only):
+- Keep each project bullet's opening verb, structure and most of its wording. Change only a few words or short phrases so it is not identical to the original. Keep project names and tech exactly.
 
 Formatting:
 - Mark 1-3 key technologies or results per bullet, and a few in the summary, with **double asterisks**. No other formatting.
