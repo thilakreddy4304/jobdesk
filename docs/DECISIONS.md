@@ -369,6 +369,11 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
     - On a page showing the whole resume, where repetition is visible, the owner preferred Claude Sonnet 5.6.
   - **Choice (Owner, 2026-12-21): `gpt-6-luna` + new rules.** It's half nano's price, and on the full-resume measurements it matches the Claude models apart from copying a little more wording. It needs no second provider. Sonnet 5.6 (about $18 per user per month) was judged too expensive.
   - **Expected cost:** about $0.55 per user per month at ~30 jobs a weekday.
+- **Low or medium thinking for `gpt-6-luna` (Owner, 2026-12-21): low.**
+  - After the switch, 12% of bullets in the 57 redone resumes still reused an opening verb, mostly result verbs such as "Reduced", "Cut" and "Improved".
+  - **Medium thinking:** about 1% repeats on 5 test resumes, but it copied more of the original wording (31–52%, against 25–32% at low). It also costs about 0.14¢ per resume and takes about 16 s, against 0.08¢ and 9 s at low.
+  - An extra "check every bullet's first word" rule didn't help at low.
+  - In a blind side-by-side reading with the original resume, the owner preferred **low**: it rewords more freely, which matters more than the occasional repeated verb.
 
 ### 7.3 Structured output that matches the PDF template (Engineering, 2026-12-18)
 - **Decision:** the model returns a fixed structure, enforced by OpenAI's structured outputs feature (`responses.parse` with a Pydantic model):
@@ -379,6 +384,19 @@ Portal-specific notes (pages, fields, quirks) are kept outside this repository.
 - **Outcome:** every live rewrite (89 so far) parsed without errors.
 
 ### 7.4 Rewriting rules (Engineering, 2026-12-18; rewritten by the owner's request 2026-12-21)
+- **Third version (Owner, 2026-12-21, live from 2026-12-22):** the summary and project bullets are only **lightly edited**; the experience bullets are reworded as in the second version.
+  - **Why:** the owner wanted the summary and projects to stay close to the original, while the reworded experience bullets were fine.
+  - **Summary rule:** keep the original's sentences, order, length and most of its wording, and change only a few words so it isn't identical. Don't add or remove claims, tools, numbers or years. This replaces the second version's "specific to the person" summary rules.
+  - **Projects rule:** keep each bullet's opening verb, structure and most of its wording. Project names and tech stay exactly as written.
+  - **Extra rule:** result verbs (Reduced, Cut, Improved, Increased, Raised, Lowered, Boosted, Eliminated) may each open at most one experience bullet. Without it, splitting the rules doubled the repeated openers.
+  - **Outcome (5 resumes, each version run twice; wording kept from the original):**
+
+    | | Summary | Projects | Experience | Experience bullets reusing a verb |
+    |---|---|---|---|---|
+    | Second version | 4–7% | 21–26% | 17–20% | 4–9% |
+    | Third version | 74–78% | 59–61% | 25–28% | 7% |
+
+  - Cost is unchanged at about 0.08¢ per resume. Resumes imported before 2026-12-22 keep their second-version text.
 - **Second version (2026-12-21):** the rules below caused the "generic and repetitive" feel and were rewritten:
   - **Sentence templates removed.** The old prompt listed sentence patterns ("`<verb> <result> by <method>`…"), and models copied them.
   - **Openers unique across the whole resume, not just one job.** No two bullets may start with the same verb, and each generic verb (built, created, developed, implemented, designed, managed…) may open at most one bullet.
