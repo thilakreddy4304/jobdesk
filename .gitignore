@@ -25,3 +25,6 @@ out/
 
 # OS
 .DS_Store
+
+# Private notes for Claude (names the portal; never commit)
+CLAUDE.local.md
